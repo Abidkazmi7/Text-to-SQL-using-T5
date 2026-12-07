@@ -5,7 +5,9 @@ Receives a SchemaGraph object:
         tables=[...],
         foreign_keys=[...]
     )
-and serializes it for the prompt.
+and converts tables into CREATE TABLE statements. It also only 
+includes a foreign key if both tables involved in that relationship
+are included in the serialized schema.
 """
 
 from __future__ import annotations
