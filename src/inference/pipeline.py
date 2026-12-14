@@ -53,7 +53,7 @@ class InferencePipeline:
         prompt = self.prompt_builder.build(question, graph, relevant_tables)
 
         inputs = self.tokenizer_wrapper.encode_pair(prompt)
-        print(f"Input IDs: {inputs['input_ids']}")
+        # print(f"Input IDs: {inputs['input_ids']}")
 
         input_ids = torch.tensor([inputs["input_ids"]])
         attention_mask = torch.tensor([inputs["attention_mask"]])
