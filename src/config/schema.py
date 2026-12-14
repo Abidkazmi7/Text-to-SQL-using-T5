@@ -20,6 +20,9 @@ class TrainingConfig:
     output_dir: str = "checkpoints/run"
     num_beams_eval: int = 4
 
+    early_stopping_patience: int = 3
+    early_stopping_threshold: float = 0.0
+
 @dataclass
 class DataConfig:
     name: str  # "spider" | "wikisql"
