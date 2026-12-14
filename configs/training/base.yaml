@@ -1,5 +1,7 @@
-learning_rate: 0.0003
+learning_rate: 5.0e-5
 batch_size: 5
-num_epochs: 5
+num_epochs: 15
 output_dir: checkpoints_2/run
 num_beams_eval: 4
+early_stopping_patience: 3
+early_stopping_threshold: 0.0
