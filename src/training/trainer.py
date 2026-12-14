@@ -9,7 +9,7 @@ from pathlib import Path
 from inspect import signature
 
 from datasets import Dataset
-from transformers import Seq2SeqTrainer, Seq2SeqTrainingArguments
+from transformers import Seq2SeqTrainer, Seq2SeqTrainingArguments, EarlyStoppingCallback
 
 from src.config.schema import RunConfig
 from src.data.loaders import Example
@@ -141,15 +141,13 @@ class TrainingPipeline:
             "num_train_epochs": self.config.training.num_epochs,
 
             # Save resumable checkpoints periodically.
-            "save_strategy": "steps",
-            "save_steps": 250,
-            "save_total_limit": 3,
+            "save_strategy": "epoch",
+            "save_total_limit": 2,
 
-            # Evaluate after every epoch.
-            "predict_with_generate": True,
-            "generation_num_beams": self.config.training.num_beams_eval,
-            "generation_max_length": self.config.model.max_target_length,
-
+            "load_best_model_at_end": True,
+            "metric_for_best_model": "eval_loss",
+            "greater_is_better": False,
+            
             # Training logs.
             "logging_strategy": "steps",
             "logging_steps": 50,
@@ -177,6 +175,16 @@ class TrainingPipeline:
             "train_dataset": train_dataset,
             "eval_dataset": eval_dataset,
             "data_collator": collator,
+            "callbacks": [
+                EarlyStoppingCallback(
+                    early_stopping_patience=(
+                        self.config.training.early_stopping_patience
+                    ),
+                    early_stopping_threshold=(
+                        self.config.training.early_stopping_threshold
+                    ),
+                )
+            ],
         }
 
         # processing_class is used by newer Transformers versions.
