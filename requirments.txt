@@ -1,0 +1,11 @@
+torch
+transformers
+accelerate
+datasets
+sentence-transformers
+numpy
+PyYAML
+tqdm
+tensorboard
+fastapi
+uvicorn
