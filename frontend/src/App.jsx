@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, ChevronDown, Database, LoaderCircle, Play, Table2, Terminal } from 'lucide-react';
+import { ChevronDown, LoaderCircle } from 'lucide-react';
 import { listDatabases, listExamples, runQuery } from './api.js';
 
 const defaultDatabase = 'concert_singer';
+const exampleGroups = [['correct', 'Correct'], ['wrong', 'Wrong']];
 
 function ExampleQuestions({ dbId, pending, onSelect }) {
   const [questions, setQuestions] = useState(null);
@@ -20,8 +21,7 @@ function ExampleQuestions({ dbId, pending, onSelect }) {
   }, [dbId, attempt]);
 
   return (
-    <div className="examples">
-      <h3>Example questions</h3>
+    <>
       {error ? (
         <div className="examples-feedback">
           <p className="error" role="alert">Could not load example questions.</p>
@@ -36,22 +36,31 @@ function ExampleQuestions({ dbId, pending, onSelect }) {
             Retry examples
           </button>
         </div>
-      ) : questions?.length ? (
-        <ul>
-          {questions.map((question) => (
-            <li key={question}>
-              <button type="button" disabled={pending} onClick={() => onSelect(question)}>
-                {question}<ArrowUpRight size={15} aria-hidden="true" />
-              </button>
-            </li>
+      ) : questions ? (
+        <>
+          {exampleGroups.map(([category, label]) => (
+            <div className="example-group" role="group" aria-label={label} key={category}>
+              <p className="example-label">{label}</p>
+              {questions[category].length ? (
+                <ul>
+                  {questions[category].map((question) => (
+                    <li key={question}>
+                      <button type="button" disabled={pending} onClick={() => onSelect(question)}>
+                        {question}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="examples-feedback muted">No {category} results in this evaluation.</p>
+              )}
+            </div>
           ))}
-        </ul>
+        </>
       ) : (
-        <p className="examples-feedback muted" role="status">
-          {questions ? 'No example questions available.' : 'Loading examples…'}
-        </p>
+        <p className="examples-feedback muted" role="status">Loading examples…</p>
       )}
-    </div>
+    </>
   );
 }
 
@@ -65,15 +74,14 @@ function QueryResults({ result, error, pending }) {
   }
 
   return (
-    <section className="panel output" aria-labelledby="results-heading" aria-busy={pending}>
+    <section className="output" aria-labelledby="results-heading" aria-busy={pending}>
       <div className="panel-heading">
-        <h2 id="results-heading"><Table2 size={18} aria-hidden="true" /> Results</h2>
+        <h2 id="results-heading">Results</h2>
         <span className="muted result-summary" role="status">{summary}</span>
       </div>
       {error && <p className="error output-message" role="alert">{error.message}</p>}
       {!result && !error && (
         <div className="empty-state" role="status">
-          {pending ? <LoaderCircle className="spinner" size={24} aria-hidden="true" /> : <Table2 size={24} aria-hidden="true" />}
           <p>{pending ? 'Generating and running SQL…' : 'Run a question to see results here.'}</p>
         </div>
       )}
@@ -109,6 +117,7 @@ export default function App() {
   const [error, setError] = useState(null);
   const [pending, setPending] = useState(false);
   const inputRef = useRef(null);
+  const examplesRef = useRef(null);
   const sql = result?.sql ?? error?.sql;
 
   useEffect(() => {
@@ -127,6 +136,16 @@ export default function App() {
       });
     return () => controller.abort();
   }, [catalogAttempt]);
+
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 641px)');
+    const syncDisclosure = () => {
+      examplesRef.current.open = desktop.matches;
+    };
+    syncDisclosure();
+    desktop.addEventListener('change', syncDisclosure);
+    return () => desktop.removeEventListener('change', syncDisclosure);
+  }, []);
 
   async function submit(event) {
     event.preventDefault();
@@ -156,26 +175,29 @@ export default function App() {
     setCatalogAttempt((attempt) => attempt + 1);
   }
 
+  function submitOnEnter(event) {
+    if (
+      event.key === 'Enter' && !event.shiftKey && !event.ctrlKey &&
+      !event.metaKey && !event.altKey && !event.nativeEvent.isComposing
+    ) {
+      event.preventDefault();
+      event.currentTarget.form.requestSubmit();
+    }
+  }
+
   return (
     <>
       <a className="skip-link" href="#workspace">Skip to query workspace</a>
-      <header className="masthead">
-        <div className="wrap masthead-inner">
-          <span className="brand"><Terminal aria-hidden="true" size={22} /> Text to SQL</span>
-          <span className="dataset"><Database size={15} aria-hidden="true" /> Spider datasets</span>
-        </div>
-      </header>
+      <main className="workspace" id="workspace" tabIndex={-1}>
+        <header className="intro">
+          <h1>Text to SQL</h1>
+          <p>Ask a question in plain English.</p>
+        </header>
 
-      <main className="wrap" id="workspace">
-        <div className="intro" data-enter>
-          <h1>Query a database</h1>
-          <p>Ask in plain English and see the SQL and the rows it returns.</p>
-        </div>
-
-        <div className="workspace">
-          <aside className="panel sidebar" aria-labelledby="database-heading">
-            <h2 id="database-heading"><Database size={18} aria-hidden="true" /> Database</h2>
-            <label htmlFor="database">Dataset</label>
+        <aside className="sidebar" aria-label="Database and examples">
+          <div className="database">
+            <p className="dataset">Spider dataset</p>
+            <label htmlFor="database">Database</label>
             <div className="select">
               <select id="database" value={dbId} onChange={changeDatabase} disabled={!databases.length || pending}>
                 {!databases.length && <option value="">{catalogError ? 'Unavailable' : 'Loading databases…'}</option>}
@@ -189,6 +211,9 @@ export default function App() {
                 <button type="button" className="retry" onClick={retryCatalog}>Retry</button>
               </div>
             )}
+          </div>
+          <details className="examples" ref={examplesRef} hidden={!dbId}>
+            <summary>Example questions</summary>
             {dbId && (
               <ExampleQuestions
                 key={dbId}
@@ -200,37 +225,38 @@ export default function App() {
                 }}
               />
             )}
-          </aside>
+          </details>
+        </aside>
 
-          <div className="query-area">
-            <form className="panel query-form" onSubmit={submit}>
+        <div className="query-area">
+          <form className="query-form" onSubmit={submit}>
+            <div className="question">
               <label htmlFor="question">Your question</label>
-              <input
+              <textarea
                 id="question"
                 ref={inputRef}
-                type="text"
+                rows={2}
                 value={question}
                 onChange={(event) => setQuestion(event.target.value)}
+                onKeyDown={submitOnEnter}
                 placeholder="Type a question about this database"
                 maxLength={500}
                 readOnly={pending}
                 required
               />
-              <div className="form-actions">
-                <button type="submit" className="run-button" disabled={!dbId || !question.trim() || pending}>
-                  {pending ? <LoaderCircle className="spinner" size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
-                  {pending ? 'Running query…' : 'Run query'}
-                </button>
-              </div>
-            </form>
-            {sql && (
-              <section className="panel sql" aria-labelledby="sql-heading">
-                <h2 id="sql-heading"><Terminal size={18} aria-hidden="true" /> Generated SQL</h2>
-                <pre tabIndex={0} aria-labelledby="sql-heading"><code>{sql}</code></pre>
-              </section>
-            )}
-            <QueryResults result={result} error={error} pending={pending} />
-          </div>
+            </div>
+            <button type="submit" className="run-button" disabled={!dbId || !question.trim() || pending}>
+              {pending && <LoaderCircle className="spinner" size={16} aria-hidden="true" />}
+              {pending ? 'Running query…' : 'Run query'}
+            </button>
+          </form>
+          {sql && (
+            <section className="sql" aria-labelledby="sql-heading">
+              <h2 id="sql-heading">Generated SQL</h2>
+              <pre tabIndex={0} aria-labelledby="sql-heading"><code>{sql}</code></pre>
+            </section>
+          )}
+          <QueryResults result={result} error={error} pending={pending} />
         </div>
       </main>
     </>

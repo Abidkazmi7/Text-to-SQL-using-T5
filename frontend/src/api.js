@@ -21,7 +21,7 @@ export function listDatabases(signal) {
 }
 
 export function listExamples(dbId, signal) {
-  return request(`/api/databases/${encodeURIComponent(dbId)}/examples`, { signal });
+  return request(`/api/databases/${encodeURIComponent(dbId)}/examples?grouped=true`, { signal });
 }
 
 export function runQuery(dbId, question) {

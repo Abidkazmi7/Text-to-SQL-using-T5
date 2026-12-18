@@ -12,7 +12,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, StringConstraints
 
-from src.api.examples import example_questions
+from src.api.examples import load_evaluation_questions
 from src.config.schema import ModelConfig
 from src.data.spider_dataset import SpiderDatasetLoader
 from src.inference.pipeline import InferencePipeline
@@ -58,11 +58,12 @@ async def lifespan(app: FastAPI):
 
     loader = SpiderDatasetLoader(data_dir)
     parser = SchemaParser()
+    examples = load_evaluation_questions(ROOT / "dev_eval_questions.csv")
     databases = {}
     schemas = {}
-    for path in sorted((data_dir / "database").glob("*/*.sqlite")):
-        db_id = path.stem
-        if not path.is_file() or path.parent.name != db_id:
+    for db_id in sorted(examples):
+        path = data_dir / "database" / db_id / f"{db_id}.sqlite"
+        if not path.is_file():
             continue
         try:
             schema = loader.raw_schema_for(db_id)
@@ -71,13 +72,13 @@ async def lifespan(app: FastAPI):
         schemas[db_id] = parser.parse(schema)
         databases[db_id] = path
     if not databases:
-        raise RuntimeError(f"No SQLite databases with matching schemas under {data_dir}.")
+        raise RuntimeError(f"No evaluation SQLite databases with matching schemas under {data_dir}.")
 
     model, tokenizer = ModelFactory.from_config(ModelConfig(checkpoint=str(checkpoint)))
     model.eval()
     app.state.pipeline = InferencePipeline(model, tokenizer, schemas, use_schema_linking=True)
     app.state.databases = databases
-    app.state.examples = {db_id: example_questions(schema) for db_id, schema in schemas.items()}
+    app.state.examples = {db_id: examples[db_id] for db_id in databases}
     app.state.executor = SQLExecutor()
     app.state.inference_lock = Lock()
     yield
@@ -92,11 +93,15 @@ def list_databases(request: Request) -> list[str]:
 
 
 @app.get("/api/databases/{db_id}/examples")
-def database_examples(db_id: str, request: Request) -> list[str]:
+def database_examples(
+    db_id: str, request: Request, grouped: bool = False
+) -> list[str] | dict[str, list[str]]:
     examples = request.app.state.examples.get(db_id)
     if examples is None:
         raise HTTPException(404, "Select a database from the available list.")
-    return examples
+    if grouped:
+        return examples
+    return examples["correct"] + examples["wrong"]
 
 
 @app.post("/api/query", response_model=QueryResponse)

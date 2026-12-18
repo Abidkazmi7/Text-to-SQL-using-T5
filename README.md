@@ -22,6 +22,6 @@ npm --prefix frontend ci
 npm --prefix frontend run dev
 ```
 
-Open the URL printed by Vite. Select a database, type a question or choose an example based on its tables and columns, then press Enter or click **Run query**. Try “How many records are stored in the singer table?” on `concert_singer`. The generated SQL appears above the results table. SQLite runs in read-only mode, with a time limit and up to 100 displayed rows per query.
+Open the URL printed by Vite. The database picker lists the available Spider dev evaluation databases in `dev_eval_questions.csv`. Type a question or choose an example, then press Enter or click **Run query**. The sidebar shows examples the model answered correctly in the evaluation first, followed by the ones it got wrong. The generated SQL appears above the results table. SQLite runs in read-only mode, with a time limit and up to 100 displayed rows per query.
 
 To serve the built frontend and API on one port, run `npm --prefix frontend run build` before starting Uvicorn, then open http://127.0.0.1:8000.
